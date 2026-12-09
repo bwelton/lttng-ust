@@ -21,7 +21,7 @@
 /* Version for ABI between liblttng-ust, sessiond, consumerd */
 #define LTTNG_UST_ABI_MAJOR_VERSION			9
 #define LTTNG_UST_ABI_MAJOR_VERSION_OLDEST_COMPATIBLE	8
-#define LTTNG_UST_ABI_MINOR_VERSION		0
+#define LTTNG_UST_ABI_MINOR_VERSION		1
 
 enum lttng_ust_abi_instrumentation {
 	LTTNG_UST_ABI_TRACEPOINT	= 0,
@@ -345,6 +345,25 @@ struct lttng_ust_abi_event_exclusion {
 	char names[LTTNG_UST_ABI_SYM_NAME_LEN][0];
 } __attribute__((packed));
 
+#define LTTNG_UST_ABI_APP_COMMAND_VERSION		1
+#define LTTNG_UST_ABI_APP_COMMAND_PROVIDER_ID_LEN	16
+#define LTTNG_UST_ABI_APP_COMMAND_DATA_MAX_LEN		128
+
+struct lttng_ust_abi_app_command {
+	uint32_t version;
+	uint32_t command_id;
+	uint32_t data_len;
+	uint8_t provider_id[LTTNG_UST_ABI_APP_COMMAND_PROVIDER_ID_LEN];
+	uint8_t data[LTTNG_UST_ABI_APP_COMMAND_DATA_MAX_LEN];
+} __attribute__((packed));
+
+struct lttng_ust_abi_app_command_reply {
+	uint32_t version;
+	int32_t application_status;
+	uint32_t data_len;
+	uint8_t data[LTTNG_UST_ABI_APP_COMMAND_DATA_MAX_LEN];
+} __attribute__((packed));
+
 #define LTTNG_UST_ABI_CMD(minor)		(minor)
 #define LTTNG_UST_ABI_CMDR(minor, type)		(minor)
 #define LTTNG_UST_ABI_CMDW(minor, type)		(minor)
@@ -364,6 +383,8 @@ struct lttng_ust_abi_event_exclusion {
 #define LTTNG_UST_ABI_TRACEPOINT_FIELD_LIST	LTTNG_UST_ABI_CMD(0x45)
 #define LTTNG_UST_ABI_EVENT_NOTIFIER_GROUP_CREATE \
 	LTTNG_UST_ABI_CMD(0x46)
+#define LTTNG_UST_ABI_APP_COMMAND			\
+	LTTNG_UST_ABI_CMDW(0x47, struct lttng_ust_abi_app_command)
 
 /* Session commands */
 #define LTTNG_UST_ABI_CHANNEL			\

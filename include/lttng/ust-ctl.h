@@ -73,6 +73,10 @@ struct lttng_ust_context_attr {
  * < 0: error code.
  */
 int lttng_ust_ctl_register_done(int sock);
+/* Returns transport status; the callback result is reply->application_status. */
+int lttng_ust_ctl_app_command(int sock,
+		const struct lttng_ust_abi_app_command *command,
+		struct lttng_ust_abi_app_command_reply *reply);
 int lttng_ust_ctl_create_session(int sock);
 int lttng_ust_ctl_create_event(int sock, struct lttng_ust_abi_event *ev,
 		struct lttng_ust_abi_object_data *channel_data,

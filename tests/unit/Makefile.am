@@ -7,6 +7,7 @@ SUBDIRS = \
 	libringbuffer \
 	pthread_name \
 	snprintf \
+	ust-app-command \
 	ust-elf \
 	ust-error \
 	ust-utils

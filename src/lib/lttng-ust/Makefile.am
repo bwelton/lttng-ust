@@ -7,6 +7,8 @@ lib_LTLIBRARIES = liblttng-ust.la
 liblttng_ust_la_SOURCES = \
 	bytecode.h \
 	lttng-ust-comm.c \
+	lttng-ust-app-command.c \
+	lttng-ust-app-command.h \
 	lttng-ust-abi.c \
 	lttng-probes.c \
 	lttng-bytecode.c \

@@ -51,6 +51,7 @@
 #include "common/procname.h"
 #include "common/ringbuffer/rb-init.h"
 #include "lttng-ust-statedump.h"
+#include "lttng-ust-app-command.h"
 #include "common/clock.h"
 #include "common/getenv.h"
 #include "lib/lttng-ust/events.h"
@@ -325,6 +326,7 @@ static const char *cmd_name_mapping[] = {
 	[ LTTNG_UST_ABI_TRACEPOINT_FIELD_LIST ] = "Create Tracepoint Field List",
 
 	[ LTTNG_UST_ABI_EVENT_NOTIFIER_GROUP_CREATE ] = "Create event notifier group",
+	[ LTTNG_UST_ABI_APP_COMMAND ] = "Application command",
 
 	/* Session FD commands */
 	[ LTTNG_UST_ABI_CHANNEL ] = "Create Channel",
@@ -415,6 +417,7 @@ void lttng_ust_alloc_tls(void)
 	lttng_nest_count_alloc_tls();
 	lttng_procname_alloc_tls();
 	lttng_ust_mutex_nest_alloc_tls();
+	lttng_ust_app_command_alloc_tls();
 	lttng_ust_perf_counter_alloc_tls();
 	lttng_ust_common_alloc_tls();
 	lttng_cgroup_ns_alloc_tls();
@@ -914,6 +917,7 @@ static
 int handle_message(struct sock_info *sock_info,
 		int sock, struct ustcomm_ust_msg *lum)
 {
+	pid_t message_pid = lum->cmd == LTTNG_UST_ABI_APP_COMMAND ? getpid() : 0;
 	int ret = 0;
 	const struct lttng_ust_abi_objd_ops *ops;
 	struct ustcomm_ust_reply lur;
@@ -981,6 +985,10 @@ int handle_message(struct sock_info *sock_info,
 	}
 
 	switch (lum->cmd) {
+	case LTTNG_UST_ABI_APP_COMMAND:
+		ret = lttng_ust_app_command_handle(lum->handle,
+				&lum->u.app_command, &lur.u.app_command_reply);
+		break;
 	case LTTNG_UST_ABI_REGISTER_DONE:
 		if (lum->handle == LTTNG_UST_ABI_ROOT_HANDLE)
 			ret = handle_register_done(sock_info);
@@ -1397,6 +1405,11 @@ int handle_message(struct sock_info *sock_info,
 		break;
 	}
 
+	/* The child constructor replaces listeners and may reuse this descriptor. */
+	if (lum->cmd == LTTNG_UST_ABI_APP_COMMAND && message_pid != getpid()) {
+		ret = -ECHILD;
+		goto error;
+	}
 	prepare_cmd_reply(&lur, lum->handle, lum->cmd, ret);
 
 	if (ret >= 0) {
@@ -1814,6 +1827,7 @@ void *ust_listener_thread(void *arg)
 	struct sock_info *sock_info = arg;
 	int sock, ret, prev_connect_failed = 0, has_waited = 0, fd;
 	long timeout;
+	pid_t listener_pid = getpid();
 
 	lttng_ust_alloc_tls();
 	/*
@@ -2073,6 +2087,9 @@ restart:
 		case sizeof(lum):
 			print_cmd(lum.cmd, lum.handle);
 			ret = handle_message(sock_info, sock, &lum);
+			if (lum.cmd == LTTNG_UST_ABI_APP_COMMAND &&
+					listener_pid != getpid())
+				return NULL;
 			if (ret) {
 				ERR("Error handling message for %s socket",
 					sock_info->name);
@@ -2508,6 +2525,11 @@ void lttng_ust_before_fork(sigset_t *save_sigset)
 		PERROR("sigprocmask");
 	}
 
+	ret = lttng_ust_app_command_lock();
+	if (ret) {
+		ERR("Application command registry lock failed: %d", ret);
+		abort();
+	}
 	pthread_mutex_lock(&ust_fork_mutex);
 
 	ust_lock_nocheck();
@@ -2524,8 +2546,12 @@ static void ust_after_fork_common(sigset_t *restore_sigset)
 	lttng_perf_unlock();
 	lttng_ust_unlock_fd_tracker();
 	ust_unlock();
-
 	pthread_mutex_unlock(&ust_fork_mutex);
+	ret = lttng_ust_app_command_unlock();
+	if (ret) {
+		ERR("Application command registry unlock failed: %d", ret);
+		abort();
+	}
 
 	/* Restore signals */
 	ret = sigprocmask(SIG_SETMASK, restore_sigset, NULL);

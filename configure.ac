@@ -675,6 +675,7 @@ AC_CONFIG_FILES([
   tests/unit/Makefile
   tests/unit/pthread_name/Makefile
   tests/unit/snprintf/Makefile
+  tests/unit/ust-app-command/Makefile
   tests/unit/ust-elf/Makefile
   tests/unit/ust-error/Makefile
   tests/unit/ust-utils/Makefile

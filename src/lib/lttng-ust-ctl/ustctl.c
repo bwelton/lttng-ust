@@ -256,6 +256,47 @@ int lttng_ust_ctl_register_done(int sock)
 	return 0;
 }
 
+int lttng_ust_ctl_app_command(int sock,
+		const struct lttng_ust_abi_app_command *command,
+		struct lttng_ust_abi_app_command_reply *reply)
+{
+	struct ustcomm_ust_msg lum;
+	struct ustcomm_ust_reply lur;
+	int ret;
+
+	if (!command || !reply)
+		return -EINVAL;
+	if (command->version != LTTNG_UST_ABI_APP_COMMAND_VERSION ||
+			command->data_len > LTTNG_UST_ABI_APP_COMMAND_DATA_MAX_LEN)
+		return -EINVAL;
+	memset(reply, 0, sizeof(*reply));
+	memset(&lum, 0, sizeof(lum));
+	lum.handle = LTTNG_UST_ABI_ROOT_HANDLE;
+	lum.cmd = LTTNG_UST_ABI_APP_COMMAND;
+	lum.u.app_command.version = command->version;
+	lum.u.app_command.command_id = command->command_id;
+	lum.u.app_command.data_len = command->data_len;
+	memcpy(lum.u.app_command.provider_id, command->provider_id,
+		sizeof(lum.u.app_command.provider_id));
+	if (command->data_len) {
+		memcpy(lum.u.app_command.data, command->data, command->data_len);
+	}
+	ret = ustcomm_send_app_cmd(sock, &lum, &lur);
+	if (ret)
+		return ret;
+	if (lur.u.app_command_reply.version != LTTNG_UST_ABI_APP_COMMAND_VERSION ||
+			lur.u.app_command_reply.data_len >
+				LTTNG_UST_ABI_APP_COMMAND_DATA_MAX_LEN)
+		return -EINVAL;
+	reply->version = lur.u.app_command_reply.version;
+	reply->application_status = lur.u.app_command_reply.application_status;
+	reply->data_len = lur.u.app_command_reply.data_len;
+	if (reply->data_len) {
+		memcpy(reply->data, lur.u.app_command_reply.data, reply->data_len);
+	}
+	return 0;
+}
+
 /*
  * returns session handle.
  */

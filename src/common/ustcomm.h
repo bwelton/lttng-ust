@@ -93,6 +93,7 @@ struct ustcomm_ust_msg {
 		struct lttng_ust_abi_counter counter;
 		struct lttng_ust_abi_counter_global counter_global;
 		struct lttng_ust_abi_counter_cpu counter_cpu;
+		struct lttng_ust_abi_app_command app_command;
 		/*
 		 * For lttng_ust_abi_EVENT_NOTIFIER_CREATE, a struct
 		 * lttng_ust_abi_event_notifier implicitly follows struct
@@ -127,9 +128,21 @@ struct ustcomm_ust_reply {
 		} __attribute__((packed)) stream;
 		struct lttng_ust_abi_tracer_version version;
 		struct lttng_ust_abi_tracepoint_iter tracepoint;
+		struct lttng_ust_abi_app_command_reply app_command_reply;
 		char padding[USTCOMM_REPLY_PADDING2];
 	} u;
 } __attribute__((packed));
+
+lttng_ust_static_assert(sizeof(struct lttng_ust_abi_app_command) == 156,
+	"Unexpected application command request size", app_command_request_size);
+lttng_ust_static_assert(sizeof(struct lttng_ust_abi_app_command_reply) == 140,
+	"Unexpected application command reply size", app_command_reply_size);
+lttng_ust_static_assert(sizeof(struct lttng_ust_abi_app_command) <=
+	sizeof(((struct ustcomm_ust_msg *) 0)->u),
+	"Application command request grows the message union", app_command_request_fits);
+lttng_ust_static_assert(sizeof(struct lttng_ust_abi_app_command_reply) <=
+	sizeof(((struct ustcomm_ust_reply *) 0)->u),
+	"Application command reply grows the reply union", app_command_reply_fits);
 
 struct ustcomm_notify_hdr {
 	uint32_t notify_cmd;
